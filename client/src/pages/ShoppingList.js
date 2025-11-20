@@ -2,20 +2,25 @@ import React, { useState, useEffect } from 'react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { useNavigate } from 'react-router-dom';
+import { getShoppingList, removeFromShoppingList, clearShoppingList } from '../utils/api';
 
 function ShoppingList() {
   const navigate = useNavigate();
   const [shoppingList, setShoppingList] = useState([]);
   const [showRecipeModal, setShowRecipeModal] = useState(false);
   const [selectedIngredient, setSelectedIngredient] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Load shopping list from localStorage
-    const savedList = localStorage.getItem('shoppingList');
-    if (savedList) {
-      setShoppingList(JSON.parse(savedList));
-    }
+    loadShoppingList();
   }, []);
+
+  const loadShoppingList = async () => {
+    setLoading(true);
+    const list = await getShoppingList();
+    setShoppingList(list);
+    setLoading(false);
+  };
 
   const aggregateIngredients = (list) => {
     const aggregated = {};
@@ -53,18 +58,19 @@ function ShoppingList() {
 
   const aggregatedList = aggregateIngredients(shoppingList);
 
-  const handleRemoveIngredient = (ingredientName) => {
-    const updatedList = shoppingList.filter(
-      item => item.name.toLowerCase() !== ingredientName.toLowerCase()
-    );
-    setShoppingList(updatedList);
-    localStorage.setItem('shoppingList', JSON.stringify(updatedList));
+  const handleRemoveIngredient = async (ingredientName) => {
+    const result = await removeFromShoppingList(ingredientName);
+    if (result.success) {
+      setShoppingList(result.shoppingList);
+    }
   };
 
-  const handleClearList = () => {
+  const handleClearList = async () => {
     if (window.confirm('Are you sure you want to clear the entire shopping list?')) {
-      setShoppingList([]);
-      localStorage.setItem('shoppingList', JSON.stringify([]));
+      const result = await clearShoppingList();
+      if (result.success) {
+        setShoppingList(result.shoppingList);
+      }
     }
   };
 
@@ -88,7 +94,12 @@ function ShoppingList() {
             <p className="text-neutral-700">Your ingredients organized and ready to shop!</p>
           </div>
 
-          {aggregatedList.length === 0 ? (
+          {loading ? (
+            <div className="text-center py-12">
+              <div className="animate-spin text-6xl mb-4">🐝</div>
+              <p className="text-neutral-700 font-medium">Loading your shopping list...</p>
+            </div>
+          ) : aggregatedList.length === 0 ? (
             <div className="bg-white rounded-3xl shadow-card p-12 text-center border-2 border-primary-light">
               <span className="text-8xl">🛒</span>
               <h2 className="text-2xl font-bold text-neutral-800 mt-4 mb-2">Your shopping list is empty</h2>

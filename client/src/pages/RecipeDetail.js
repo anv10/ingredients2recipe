@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import IngredientChecklistModal from '../components/IngredientChecklistModal';
+import { saveRecipe, addToShoppingList } from '../utils/api';
 import axios from 'axios';
 
 function RecipeDetail() {
@@ -66,43 +67,37 @@ function RecipeDetail() {
     };
   };
 
-  const handleSaveRecipe = (recipe, missingIngredients) => {
+  const handleSaveRecipe = async (recipe, missingIngredients) => {
     // Save recipe to My Recipes
-    const savedRecipes = JSON.parse(localStorage.getItem('savedRecipes') || '[]');
-    
-    // Check if already saved
-    if (!savedRecipes.find(r => r.id === recipe.id)) {
-      savedRecipes.push({
-        id: recipe.id,
-        title: recipe.title,
-        image: recipe.image,
-        readyInMinutes: recipe.readyInMinutes,
-        servings: recipe.servings,
-        usedIngredientCount: recipe.extendedIngredients.length - missingIngredients.length,
-        totalIngredients: recipe.extendedIngredients.length,
-        extendedIngredients: recipe.extendedIngredients,
-        instructions: recipe.instructions
-      });
-      localStorage.setItem('savedRecipes', JSON.stringify(savedRecipes));
-    }
+    const recipeData = {
+      id: recipe.id,
+      title: recipe.title,
+      image: recipe.image,
+      readyInMinutes: recipe.readyInMinutes,
+      servings: recipe.servings,
+      usedIngredientCount: recipe.extendedIngredients.length - missingIngredients.length,
+      totalIngredients: recipe.extendedIngredients.length,
+      extendedIngredients: recipe.extendedIngredients,
+      instructions: recipe.instructions
+    };
+
+    await saveRecipe(recipeData);
 
     // Add missing ingredients to shopping list
     if (missingIngredients.length > 0) {
-      const shoppingList = JSON.parse(localStorage.getItem('shoppingList') || '[]');
-      
-      missingIngredients.forEach(ingredient => {
+      const items = missingIngredients.map(ingredient => {
         const parsed = parseIngredient(ingredient.original);
-        shoppingList.push({
+        return {
           recipeId: recipe.id,
           recipeTitle: recipe.title,
           name: parsed.name,
           quantity: parsed.quantity,
           unit: parsed.unit,
           original: ingredient.original
-        });
+        };
       });
       
-      localStorage.setItem('shoppingList', JSON.stringify(shoppingList));
+      await addToShoppingList(items);
     }
 
     // Show success message
@@ -110,24 +105,22 @@ function RecipeDetail() {
     setTimeout(() => setSaveSuccess(false), 3000);
   };
 
-  const handleAddAllToShoppingList = () => {
+  const handleAddAllToShoppingList = async () => {
     if (!recipe) return;
     
-    const shoppingList = JSON.parse(localStorage.getItem('shoppingList') || '[]');
-    
-    recipe.extendedIngredients.forEach(ingredient => {
+    const items = recipe.extendedIngredients.map(ingredient => {
       const parsed = parseIngredient(ingredient.original);
-      shoppingList.push({
+      return {
         recipeId: recipe.id,
         recipeTitle: recipe.title,
         name: parsed.name,
         quantity: parsed.quantity,
         unit: parsed.unit,
         original: ingredient.original
-      });
+      };
     });
     
-    localStorage.setItem('shoppingList', JSON.stringify(shoppingList));
+    await addToShoppingList(items);
     
     // Show success message
     setSaveSuccess(true);

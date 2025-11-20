@@ -3,24 +3,30 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import RecipeCard from '../components/RecipeCard';
 import { useNavigate } from 'react-router-dom';
+import { getSavedRecipes, removeRecipe } from '../utils/api';
 
 function MyRecipes() {
   const navigate = useNavigate();
   const [savedRecipes, setSavedRecipes] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Load saved recipes from localStorage
-    const saved = localStorage.getItem('savedRecipes');
-    if (saved) {
-      setSavedRecipes(JSON.parse(saved));
-    }
+    loadSavedRecipes();
   }, []);
 
-  const handleRemoveRecipe = (recipeId) => {
+  const loadSavedRecipes = async () => {
+    setLoading(true);
+    const recipes = await getSavedRecipes();
+    setSavedRecipes(recipes);
+    setLoading(false);
+  };
+
+  const handleRemoveRecipe = async (recipeId) => {
     if (window.confirm('Remove this recipe from your collection?')) {
-      const updated = savedRecipes.filter(recipe => recipe.id !== recipeId);
-      setSavedRecipes(updated);
-      localStorage.setItem('savedRecipes', JSON.stringify(updated));
+      const result = await removeRecipe(recipeId);
+      if (result.success) {
+        setSavedRecipes(result.savedRecipes);
+      }
     }
   };
 
@@ -39,7 +45,12 @@ function MyRecipes() {
             <p className="text-neutral-700">Your saved recipes collection</p>
           </div>
 
-          {savedRecipes.length === 0 ? (
+          {loading ? (
+            <div className="text-center py-12">
+              <div className="animate-spin text-6xl mb-4">🐝</div>
+              <p className="text-neutral-700 font-medium">Loading your recipes...</p>
+            </div>
+          ) : savedRecipes.length === 0 ? (
             <div className="bg-white rounded-3xl shadow-card p-12 text-center border-2 border-primary-light">
               <span className="text-8xl">📚</span>
               <h2 className="text-2xl font-bold text-neutral-800 mt-4 mb-2">No saved recipes yet</h2>
